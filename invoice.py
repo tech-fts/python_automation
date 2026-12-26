@@ -1,5 +1,6 @@
 import csv
-import datetime
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 import random
 from pathlib import Path
 
@@ -24,14 +25,19 @@ def checking_folder(current_file_path):
     return folder_path
 
 def file_check(folder_check):
-    csv_files = list(folder_check.glob("*.csv"))
+    if folder_check is None:
+        return []
+
+    csv_files = sorted(folder_check.glob("*.csv"))
     valid_files = []
 
     if not csv_files:
         print("There is no CSV file")
-        return
+        return []
 
     for file in csv_files:
+        if not file.is_file():
+            continue
         if file.stat().st_size == 0:
             print(f"{file.name} is empty")
         else:
@@ -55,14 +61,21 @@ def read_csv_files(valid_files):
 def validate_order(all_data):
     validate_data = []
     for order in all_data:
-        # print(f"order quantity {order["Quantity"]} order price {order["Unit Price"]} ")
-
-        # total = int(order["Quantity"]) * float(order["Unit Price"])
-
-        # print(f"each total {total}")
-        # print(f"customer name : {order["Customer"]}")
-        if order["Quantity"] is not None and order["Unit Price"] is not None:
-            validate_data.append(order)
+        try:
+            customer = order.get("Customer")
+            product = order.get("Product")
+            quantity = int(order.get("Quantity"))
+            unit_price = Decimal(order.get("Unit Price"))
+            if (
+                not customer or not customer.strip()
+                or not product or not product.strip()
+                or quantity <= 0
+                or not unit_price.is_finite() or unit_price < 0
+            ):
+                continue
+        except (TypeError, ValueError, InvalidOperation):
+            continue
+        validate_data.append(order)
     return validate_data
 
 def group_orders(validate_data):
@@ -84,7 +97,7 @@ def group_orders(validate_data):
 def generate_inv_number(prefix="INV"):
     date_part = datetime.now().strftime("%Y%m%d")
     random_part = random.randint(10000,99999)
-    inv_number = {prefix}-{date_part}-{random_part}
+    inv_number = f"{prefix}-{date_part}-{random_part}"
     return inv_number
 
 def calculate_subtotal(customer_order):
@@ -95,7 +108,7 @@ def calculate_subtotal(customer_order):
             print(f"  Quantity: {order['Quantity']}")
             print(f"  Unit Price: {order['Unit Price']}")
 
-            sub_total = float(order['Unit Price']) * int(order['Quantity'])
+            sub_total = Decimal(order['Unit Price']) * int(order['Quantity'])
 
             print(f"  sub total for {order['Product']} is {sub_total}")
 
@@ -115,4 +128,5 @@ def main():
     customer_by_order = group_orders(validate_data)
     calculate_subtotal(customer_by_order)
 
-main()
+if __name__ == "__main__":
+    main()
