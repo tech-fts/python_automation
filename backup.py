@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 import shutil
 
@@ -19,9 +18,12 @@ def copy_backup(files, backup_dir):
         shutil.copy2(file, backup_dir / file.name)
 
 def main():
-    root_dir = Path(os.getcwd())
+    root_dir = Path.cwd()
     backup_dir = root_dir/ "backup"
-    
+
+    if backup_dir.exists() and not check_backup(backup_dir):
+        raise NotADirectoryError(f"Backup path is not a directory: {backup_dir}")
+
     if not check_backup(backup_dir):
         backup_dir.mkdir()
         print("Backup directory created")
@@ -31,6 +33,7 @@ def main():
     root_file = check_file(root_dir)
 
     copy_backup(root_file,backup_dir)
-    print("all file moved")
+    print("All files copied to backup")
 
-main()
+if __name__ == "__main__":
+    main()
