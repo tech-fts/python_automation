@@ -101,19 +101,54 @@ def generate_inv_number(prefix="INV"):
     return inv_number
 
 def calculate_subtotal(customer_order):
+    
     for customer, orders in customer_order.items():
         print(f"\nCustomer: {customer}")
+        sub_total = 0
 
         for order in orders:
             print(f"  Quantity: {order['Quantity']}")
             print(f"  Unit Price: {order['Unit Price']}")
+            print(f"  sub total for {order['Product']} is {order['Total']}")
 
-            sub_total = Decimal(order['Unit Price']) * int(order['Quantity'])
+            if customer == order["Customer"]:
+                sub_total += Decimal(order['Total'])
 
-            print(f"  sub total for {order['Product']} is {sub_total}")
+        if "SubTotal" not in order:
+            order["SubTotal"] = sub_total
 
+        print("  sub_total:", sub_total)
+    return customer_order
+
+def calculate_dis(total_price):
+    if total_price > 500:
+        dis = 10/100
+    else:
+        dis = 5/100
+
+    return Decimal(dis)
+
+def calculate_total(sub_total):
+
+    for customer, orders in sub_total.items():
+
+        print(f"\nCustomer: {customer}")
+
+        final_amount = Decimal("0")
+
+        for order in orders:
+
+            if "SubTotal" in order:
+                dis = calculate_dis(order["SubTotal"])
+                print(round(dis,2))
+                final_amount = order["SubTotal"] - round(dis,2)
+
+        print("Final Amount:", round(final_amount,2))
+
+    return final_amount
 
 def main():
+    total_price = 0
     current_file_path = get_current_path()
 
     folder_check = checking_folder(current_file_path)
@@ -126,7 +161,8 @@ def main():
     validate_data = validate_order(all_data)
 
     customer_by_order = group_orders(validate_data)
-    calculate_subtotal(customer_by_order)
+    sub_total = calculate_subtotal(customer_by_order)
+    total = calculate_total(sub_total)
 
 if __name__ == "__main__":
     main()
