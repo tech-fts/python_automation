@@ -38,6 +38,28 @@ class InvoiceTests(unittest.TestCase):
             invoice.calculate_subtotal({"A": [{"Product": "Cable", "Quantity": "3", "Unit Price": "0.10"}]})
         self.assertIn("is 0.30", output.getvalue())
 
+    def test_customer_totals_and_discount_threshold(self):
+        grouped = {
+            "A": [{"Product": "Cable", "Quantity": "3", "Unit Price": "0.10", "Total": "999"}],
+            "B": [{"Product": "Monitor", "Quantity": "2", "Unit Price": "300.00"}],
+        }
+        self.assertIs(invoice.calculate_subtotal(grouped), grouped)
+        invoice.calculate_total(grouped)
+        self.assertEqual(grouped["A"][-1]["SubTotal"], invoice.Decimal("0.30"))
+        self.assertEqual(grouped["A"][-1]["Discount"], invoice.Decimal("0.02"))
+        self.assertEqual(grouped["A"][-1]["final_amount"], invoice.Decimal("0.28"))
+        self.assertEqual(grouped["B"][-1]["final_amount"], invoice.Decimal("540.00"))
+        self.assertEqual(invoice.calculate_dis(invoice.Decimal("500")), invoice.Decimal("0.05"))
+        invoice.calculate_subtotal(grouped)
+        invoice.calculate_total(grouped)
+        self.assertEqual(grouped["A"][-1]["final_amount"], invoice.Decimal("0.28"))
+
+    def test_empty_totals(self):
+        self.assertEqual(invoice.calculate_subtotal({}), {})
+        self.assertEqual(invoice.calculate_total({}), invoice.Decimal("0.00"))
+        self.assertEqual(invoice.calculate_subtotal({"A": []}), {"A": []})
+        self.assertEqual(invoice.calculate_total({"A": []}), invoice.Decimal("0.00"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 import csv
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import random
 from pathlib import Path
 
@@ -101,54 +101,49 @@ def generate_inv_number(prefix="INV"):
     return inv_number
 
 def calculate_subtotal(customer_order):
-    
     for customer, orders in customer_order.items():
         print(f"\nCustomer: {customer}")
-        sub_total = 0
+        sub_total = Decimal("0.00")
 
         for order in orders:
+            line_total = (Decimal(order["Unit Price"]) * int(order["Quantity"])).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
             print(f"  Quantity: {order['Quantity']}")
             print(f"  Unit Price: {order['Unit Price']}")
-            print(f"  sub total for {order['Product']} is {order['Total']}")
+            print(f"  sub total for {order['Product']} is {line_total}")
+            order["Total"] = line_total
+            order.pop("SubTotal", None)
+            sub_total += line_total
 
-            if customer == order["Customer"]:
-                sub_total += Decimal(order['Total'])
-
-        if "SubTotal" not in order:
-            order["SubTotal"] = sub_total
-
+        if orders:
+            orders[-1]["SubTotal"] = sub_total
         print("  sub_total:", sub_total)
     return customer_order
 
-def calculate_dis(total_price):
-    if total_price > 500:
-        dis = 10/100
-    else:
-        dis = 5/100
 
-    return Decimal(dis)
+def calculate_dis(total_price):
+    return Decimal("0.10") if total_price > 500 else Decimal("0.05")
+
 
 def calculate_total(sub_total):
-
+    final_amount = Decimal("0.00")
     for customer, orders in sub_total.items():
-
         print(f"\nCustomer: {customer}")
-
-        final_amount = Decimal("0")
-
+        final_amount = Decimal("0.00")
         for order in orders:
-
             if "SubTotal" in order:
-                dis = calculate_dis(order["SubTotal"])
-                print(round(dis,2))
-                final_amount = order["SubTotal"] - round(dis,2)
-
-        print("Final Amount:", round(final_amount,2))
-
+                discount = (order["SubTotal"] * calculate_dis(order["SubTotal"])).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                final_amount = order["SubTotal"] - discount
+                order["Discount"] = discount
+                order["final_amount"] = final_amount
+        print("Final Amount:", final_amount)
     return final_amount
 
+
 def main():
-    total_price = 0
     current_file_path = get_current_path()
 
     folder_check = checking_folder(current_file_path)
