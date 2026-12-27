@@ -216,5 +216,12 @@ def main():
     sub_total = calculate_subtotal(customer_by_order)
     total = calculate_total(sub_total)
 
+    for customer, orders in customer_by_order.items():
+        invoice_number = generate_inv_number()
+        invoice_content = create_invoice(customer, orders, invoice_number)
+        invoice_path = save_invoice(invoice_content, invoice_number, current_file_path / "invoices")
+        print(invoice_content, end="")
+        print(f"Saved invoice: {invoice_path}")
+
 if __name__ == "__main__":
     main()

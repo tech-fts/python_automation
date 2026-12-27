@@ -3,6 +3,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import invoice
 
@@ -109,6 +110,35 @@ class InvoiceTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), "Customer: မောင်\n")
             with self.assertRaises(ValueError):
                 invoice.save_invoice("invoice", "../outside", output)
+
+    def test_main_saves_one_invoice_per_customer(self):
+        sample = (Path(__file__).parent / "data" / "order.csv").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "data").mkdir()
+            (root / "data" / "orders.csv").write_text(sample, encoding="utf-8")
+            with patch("invoice.Path.cwd", return_value=root), contextlib.redirect_stdout(io.StringIO()):
+                invoice.main()
+            files = list((root / "invoices").glob("*.txt"))
+            self.assertEqual(len(files), 5)
+            contents = [path.read_text(encoding="utf-8") for path in files]
+            for customer in ("A", "B", "C", "D", "E"):
+                matching = [text for text in contents if f"Customer: Customer {customer}\n" in text]
+                self.assertEqual(len(matching), 1)
+            customer_a = next(text for text in contents if "Customer: Customer A\n" in text)
+            self.assertIn("Date: 2026-12-21", customer_a)
+            self.assertRegex(customer_a, r"Subtotal\s+75\.00\nDiscount\s+3\.75\nTotal\s+71\.25\n")
+            for path in files:
+                self.assertIn(f"Invoice No: {path.stem}\n", path.read_text(encoding="utf-8"))
+
+    def test_main_without_valid_orders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("invoice.Path.cwd", return_value=root), contextlib.redirect_stdout(io.StringIO()):
+                invoice.main()
+                (root / "data" / "bad.csv").write_text("Customer,Product,Quantity,Unit Price\nA,Cable,bad,1\n")
+                invoice.main()
+            self.assertFalse((root / "invoices").exists())
 
 
 if __name__ == "__main__":
