@@ -66,6 +66,7 @@ class InvoiceTests(unittest.TestCase):
             {"Product": "Keyboard", "Quantity": "2", "Unit Price": "25.00", "Date": "2026-12-21"},
             {"Product": "Mouse", "Quantity": "3", "Unit Price": "10.00"},
         ]
+        invoice.calculate_subtotal({"Customer A": orders})
         content = invoice.create_invoice("Customer A", orders, "INV-001", discount_rate=0)
         self.assertEqual(content, "\n".join([
             "================================",
@@ -84,10 +85,11 @@ class InvoiceTests(unittest.TestCase):
             "================================",
             "",
         ]))
-        self.assertNotIn("Total", orders[0])
+        self.assertEqual(orders[0]["Total"], invoice.Decimal("50.00"))
 
     def test_invoice_default_discount_and_metadata(self):
         orders = [{"Product": "Monitor", "Quantity": "2", "Unit Price": "300.00"}]
+        invoice.calculate_subtotal({"A": orders})
         content = invoice.create_invoice("A", orders, invoice_date="2026-12-27")
         self.assertRegex(content, r"Invoice No: INV-\d{8}-\d{5}")
         self.assertIn("Date: 2026-12-27", content)

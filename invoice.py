@@ -144,19 +144,18 @@ def calculate_total(sub_total):
 
 
 def create_invoice(customer, orders, invoice_number=None, invoice_date=None, discount_rate=None):
-    """Return a text invoice for one customer's validated orders."""
+    """Return a text invoice for orders processed by calculate_subtotal()."""
     if not orders:
         raise ValueError("Cannot create an invoice without orders")
 
     invoice_number = invoice_number or generate_inv_number()
     invoice_date = invoice_date or orders[0].get("Date") or datetime.now().strftime("%Y-%m-%d")
-    subtotal = Decimal("0.00")
+    subtotal = orders[-1]["SubTotal"]
     item_lines = []
     for order in orders:
         quantity = int(order["Quantity"])
         unit_price = Decimal(order["Unit Price"])
-        line_total = (unit_price * quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        subtotal += line_total
+        line_total = order["Total"]
         details = f"{quantity} x {unit_price:.2f}"
         item_lines.append(f"{order['Product']:<12} {details:>9} {line_total:>9.2f}")
 
