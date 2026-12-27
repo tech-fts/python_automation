@@ -60,6 +60,56 @@ class InvoiceTests(unittest.TestCase):
         self.assertEqual(invoice.calculate_subtotal({"A": []}), {"A": []})
         self.assertEqual(invoice.calculate_total({"A": []}), invoice.Decimal("0.00"))
 
+    def test_create_invoice_matches_example(self):
+        orders = [
+            {"Product": "Keyboard", "Quantity": "2", "Unit Price": "25.00", "Date": "2026-12-21"},
+            {"Product": "Mouse", "Quantity": "3", "Unit Price": "10.00"},
+        ]
+        content = invoice.create_invoice("Customer A", orders, "INV-001", discount_rate=0)
+        self.assertEqual(content, "\n".join([
+            "================================",
+            "            INVOICE",
+            "================================",
+            "Invoice No: INV-001",
+            "Date: 2026-12-21",
+            "Customer: Customer A",
+            "--------------------------------",
+            "Keyboard     2 x 25.00     50.00",
+            "Mouse        3 x 10.00     30.00",
+            "--------------------------------",
+            "Subtotal                   80.00",
+            "Discount                    0.00",
+            "Total                      80.00",
+            "================================",
+            "",
+        ]))
+        self.assertNotIn("Total", orders[0])
+
+    def test_invoice_default_discount_and_metadata(self):
+        orders = [{"Product": "Monitor", "Quantity": "2", "Unit Price": "300.00"}]
+        content = invoice.create_invoice("A", orders, invoice_date="2026-12-27")
+        self.assertRegex(content, r"Invoice No: INV-\d{8}-\d{5}")
+        self.assertIn("Date: 2026-12-27", content)
+        self.assertRegex(content, r"Discount\s+60\.00\n")
+        self.assertRegex(content, r"\nTotal\s+540\.00\n")
+        with self.assertRaises(ValueError):
+            invoice.create_invoice("A", [])
+        for rate in ("-0.1", "1.1", "NaN", "Infinity"):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                invoice.create_invoice("A", orders, discount_rate=rate)
+
+    def test_save_invoice_and_preserve_existing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "invoices"
+            path = invoice.save_invoice("Customer: မောင်\n", "INV-001", output)
+            self.assertEqual(path, output / "INV-001.txt")
+            self.assertEqual(path.read_text(encoding="utf-8"), "Customer: မောင်\n")
+            with self.assertRaises(FileExistsError):
+                invoice.save_invoice("replacement", "INV-001", output)
+            self.assertEqual(path.read_text(encoding="utf-8"), "Customer: မောင်\n")
+            with self.assertRaises(ValueError):
+                invoice.save_invoice("invoice", "../outside", output)
+
 
 if __name__ == "__main__":
     unittest.main()

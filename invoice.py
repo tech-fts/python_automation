@@ -143,6 +143,63 @@ def calculate_total(sub_total):
     return final_amount
 
 
+def create_invoice(customer, orders, invoice_number=None, invoice_date=None, discount_rate=None):
+    """Return a text invoice for one customer's validated orders."""
+    if not orders:
+        raise ValueError("Cannot create an invoice without orders")
+
+    invoice_number = invoice_number or generate_inv_number()
+    invoice_date = invoice_date or orders[0].get("Date") or datetime.now().strftime("%Y-%m-%d")
+    subtotal = Decimal("0.00")
+    item_lines = []
+    for order in orders:
+        quantity = int(order["Quantity"])
+        unit_price = Decimal(order["Unit Price"])
+        line_total = (unit_price * quantity).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        subtotal += line_total
+        details = f"{quantity} x {unit_price:.2f}"
+        item_lines.append(f"{order['Product']:<12} {details:>9} {line_total:>9.2f}")
+
+    rate = calculate_dis(subtotal) if discount_rate is None else Decimal(str(discount_rate))
+    if not rate.is_finite() or not Decimal("0") <= rate <= Decimal("1"):
+        raise ValueError("Discount rate must be between 0 and 1")
+    discount = (subtotal * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total = subtotal - discount
+    width = max(32, *(len(line) for line in item_lines))
+    separator = "-" * width
+    border = "=" * width
+    lines = [
+        border,
+        "INVOICE".center(width).rstrip(),
+        border,
+        f"Invoice No: {invoice_number}",
+        f"Date: {invoice_date}",
+        f"Customer: {customer}",
+        separator,
+        *item_lines,
+        separator,
+        f"{'Subtotal':<{width - 10}}{subtotal:>10.2f}",
+        f"{'Discount':<{width - 10}}{discount:>10.2f}",
+        f"{'Total':<{width - 10}}{total:>10.2f}",
+        border,
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def save_invoice(invoice_content, invoice_number, output_dir="invoices"):
+    """Save a UTF-8 invoice without overwriting an existing file; return its path."""
+    if not invoice_number or any(
+        not (character.isalnum() or character in "-_") for character in invoice_number
+    ):
+        raise ValueError("Invoice number must contain only letters, numbers, hyphens, or underscores")
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    invoice_path = output_dir / f"{invoice_number}.txt"
+    with invoice_path.open("x", encoding="utf-8", newline="\n") as invoice_file:
+        invoice_file.write(invoice_content)
+    return invoice_path
+
+
 def main():
     current_file_path = get_current_path()
 
