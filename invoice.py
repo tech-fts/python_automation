@@ -140,7 +140,6 @@ def calculate_total(sub_total):
                 order["Discount"] = discount
                 order["final_amount"] = final_amount
         print("Final Amount:", final_amount)
-    return final_amount
 
 
 def create_invoice(customer, orders, invoice_number=None, invoice_date=None, discount_rate=None):
@@ -213,7 +212,7 @@ def main():
 
     customer_by_order = group_orders(validate_data)
     sub_total = calculate_subtotal(customer_by_order)
-    total = calculate_total(sub_total)
+    calculate_total(sub_total)
 
     for customer, orders in customer_by_order.items():
         invoice_number = generate_inv_number()
